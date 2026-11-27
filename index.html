@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lotus Pond</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1a20">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--ink:#e8efe9;--bg1:#21414a;--bg2:#0d1a20;--dry:#51656d;--wet:#8be8d4;--glow:rgba(139,232,212,.55);--tile:rgba(255,255,255,.05);--pink:#f2b8c6;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 28%,var(--bg1),var(--bg2) 72%) fixed;color:var(--ink);font-family:"Shippori Mincho",Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden}
+h1{margin:0;font-weight:500;font-size:28px;letter-spacing:.03em}
+#sub{margin:0;font-size:15px;opacity:.78;min-height:1.4em;text-align:center;padding:0 20px}
+#board{display:grid;width:min(90vw,56vh,520px);aspect-ratio:1}
+.tile{all:unset;cursor:pointer;display:block;-webkit-tap-highlight-color:transparent}
+.tile:focus-visible{outline:2px solid var(--wet);outline-offset:-4px;border-radius:16px}
+.tile svg{width:100%;height:100%;display:block;overflow:visible;transition:transform .35s cubic-bezier(.3,1.3,.5,1),filter .8s calc(var(--d,0)*80ms)}
+.bg{fill:var(--tile);stroke:rgba(255,255,255,.07)}
+.ch path{stroke:var(--dry);transition:stroke .6s calc(var(--d,0)*80ms)}
+.node{fill:var(--dry);transition:fill .6s calc(var(--d,0)*80ms)}
+.wet .ch path{stroke:var(--wet)}
+.wet .node{fill:var(--wet)}
+.wet svg{filter:drop-shadow(0 0 7px var(--glow))}
+.spring{fill:var(--wet);filter:drop-shadow(0 0 8px var(--wet))}
+.ring{fill:none;stroke:var(--wet);stroke-opacity:.35;stroke-width:2}
+.lotus{transform-origin:50px 50px;transform:scale(.45);transition:transform .9s calc(var(--d,0)*80ms + .25s) cubic-bezier(.2,1.2,.4,1)}
+.lotus ellipse{fill:#6d7f86;transition:fill .8s calc(var(--d,0)*80ms + .25s)}
+.heart{fill:#f6dc93;opacity:0;transition:opacity .6s calc(var(--d,0)*80ms + .6s)}
+.wet .lotus{transform:scale(1)}
+.wet .lotus ellipse{fill:var(--pink)}
+.wet .heart{opacity:1}
+#msg{min-height:44px;display:flex;align-items:center;gap:14px;font-size:18px;opacity:0;pointer-events:none;transition:opacity 1.2s .8s}
+#msg.show{opacity:1;pointer-events:auto}
+button.btn{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.1);border:0;padding:10px 18px;border-radius:999px;cursor:pointer}
+button.btn:focus-visible{outline:2px solid var(--wet);outline-offset:2px}
+button.btn[aria-pressed=true]{background:rgba(255,255,255,.18)}
+#bar,#diff{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(10,20,24,.5)}
+#bar{flex-wrap:wrap;justify-content:center;max-width:96vw;border-radius:24px}
+#bar .btn[disabled]{opacity:.35;cursor:default}
+#bar .btn,#diff .btn{background:none;padding:9px 12px;font-size:14px}
+#bar .btn[aria-pressed=true],#diff .btn[aria-pressed=true]{background:rgba(255,255,255,.16)}
+#lv{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,10,14,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:10}
+#lv.open{display:flex}
+#lvp{width:min(92vw,420px);max-height:84vh;overflow:auto;padding:20px;border-radius:22px;background:rgba(18,30,36,.95)}
+#lvp h2{margin:0 0 14px;font-weight:500;font-size:20px;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:14px}
+.lvb{all:unset;box-sizing:border-box;aspect-ratio:1;border-radius:14px;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
+.lvb[disabled]{opacity:.28;cursor:default}
+.lvb.cur{outline:2px solid #fff;outline-offset:2px}
+.lvb.done::after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
+.lvb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#lvc{display:block;margin:0 auto}
+.lvb.chb{border-radius:50%}
+#board.chal{outline:1px solid var(--wet);outline-offset:8px;border-radius:18px;box-shadow:0 0 36px var(--glow)}
+.locked .bg{stroke:var(--wet);stroke-opacity:.55}
+.pin{fill:var(--wet);opacity:.75}
+#turns{font-size:16px;letter-spacing:.03em;min-height:1.3em;opacity:.92;transition:color .4s}
+#turns.low{color:var(--pink)}
+
+.core path{stroke:#fff;opacity:0;transition:opacity .6s calc(var(--d,0)*80ms)}
+.wet .core path{opacity:.55}
+.tile.hint .bg{stroke:var(--pink);stroke-opacity:1;stroke-width:3}
+.tile.hint{animation:hp 1s 3}
+@keyframes hp{50%{opacity:.45}}
+.lvb small{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:1px}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,10,14,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:11}
+.ov.open{display:flex}
+.pnl{width:min(92vw,380px);max-height:86vh;overflow:auto;padding:20px;border-radius:22px;background:rgba(18,30,36,.96);display:flex;flex-direction:column;gap:10px}
+.pnl h2{margin:0 0 4px;font-weight:500;font-size:20px;text-align:center}
+.pnl .btn{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+.pnl ol{margin:0;padding-left:22px;line-height:1.6;font-size:16px}
+.row{display:flex;gap:8px}.row .btn{flex:1;padding:10px 6px}
+.tg[aria-pressed=false]{opacity:.5}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<h1 id="title">Level 1</h1>
+<div id="diff" role="group" aria-label="Difficulty"><button class="btn" data-d="easy">Easy</button><button class="btn" data-d="medium">Medium</button><button class="btn" data-d="hard">Hard</button><button class="btn" data-d="ultimate">Ultimate</button></div>
+<p id="sub"></p>
+<div id="turns" aria-live="polite"></div>
+<div id="board"></div>
+<div id="msg"><span id="msgt">Every lotus is open.</span><button class="btn" id="next">Next level</button></div>
+<div id="bar">
+  <button class="btn" id="bUndo">Undo</button>
+  <button class="btn" id="bHint">Hint</button>
+  <button class="btn" id="bLevels">Levels</button>
+  <button class="btn" id="bMenu">Menu</button>
+</div>
+<div id="lv" role="dialog" aria-modal="true" aria-labelledby="lvh"><div id="lvp"><h2 id="lvh">Levels</h2><div id="grid"></div><button class="btn" id="lvc">Close</button></div></div>
+<div id="menu" class="ov" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="pnl"><h2 id="mh">Menu</h2>
+<button class="btn" id="mDaily">Daily Pond</button>
+<button class="btn" id="mHow">How to play</button>
+<button class="btn" id="mRestart">Restart this stage</button>
+<div class="row"><button class="btn tg" id="tSound" aria-pressed="true">Sound</button><button class="btn tg" id="tMusic" aria-pressed="false">Music</button><button class="btn tg" id="tVib" aria-pressed="true">Vibration</button></div>
+<a class="btn" href="privacy.html">Privacy policy</a>
+<button class="btn" id="mReset">Reset progress</button>
+<button class="btn" id="mExit">Exit</button>
+<button class="btn" id="mClose">Close</button></div></div>
+<div id="tut" class="ov" role="dialog" aria-modal="true" aria-labelledby="th"><div class="pnl"><h2 id="th">How to play</h2>
+<ol><li>Tap a stone to turn it.</li><li>Guide the glowing spring through the stones until the water reaches every lotus.</li><li>Lotuses bloom when the water arrives. Bloom them all to finish.</li><li>Stuck? Use Undo to take a move back, or Hint to see a stone that needs turning.</li><li>Stones with a dot are locked. Medium and harder modes have limited turns.</li></ol>
+<button class="btn" id="tutOk">Start playing</button></div></div>
+<script>
+const DIRS=[[-1,0],[0,1],[1,0],[0,-1]],SCALE=[261.6,293.7,329.6,392,440,523.3,587.3,659.3];
+const ARMS=['M50 50V0','M50 50H100','M50 50V100','M50 50H0'];
+const TOTAL=36;
+const RANGE={easy:[3,5],medium:[4,6],hard:[5,8],ultimate:[7,9]};
+const BRANCH={easy:.15,medium:.45,hard:.7,ultimate:.92};
+const SHAPES={easy:['square'],medium:['square','octagon','triangle','plus'],hard:['octagon','triangle','plus','diamond','ring','hourglass'],ultimate:['octagon','plus','diamond','ring','hourglass','triangle']};
+const NAMES={square:'Square',octagon:'Octagon',plus:'Cross',triangle:'Triangle',diamond:'Diamond',ring:'Ring',hourglass:'Hourglass'};
+const MIN={square:3,octagon:4,triangle:4,plus:5,diamond:5,ring:5,hourglass:5,heart:6};
+const SLACK={medium:[1.6,3],hard:[1.35,2],ultimate:[1.2,2]};
+const UNDOS={medium:5,hard:3,ultimate:2};
+const HINTS={easy:3,medium:2,hard:1,ultimate:1};
+const THEMES=[
+ {name:'Moonlit Teal',bg1:'#21414a',bg2:'#0d1a20',wet:'#8be8d4',dry:'#51656d',pink:'#f2b8c6'},
+ {name:'Rose Dusk',bg1:'#4a2a3a',bg2:'#1a0e18',wet:'#ffb3c1',dry:'#6d5560',pink:'#ffe0b8'},
+ {name:'Lavender Night',bg1:'#34305a',bg2:'#120f24',wet:'#c4b5ff',dry:'#5d5a78',pink:'#f7c6ee'},
+ {name:'Forest Mist',bg1:'#1f4a3a',bg2:'#0b1a14',wet:'#a8f0a0',dry:'#536b5d',pink:'#f6e7a1'},
+ {name:'Ocean Deep',bg1:'#1d3d6b',bg2:'#08111f',wet:'#7fd0ff',dry:'#4f6580',pink:'#ffd0e0'},
+ {name:'Amber Sunset',bg1:'#5a3a1e',bg2:'#1f130a',wet:'#ffd27f',dry:'#77634c',pink:'#ffb59a'},
+ {name:'Sand Dune',bg1:'#4d4531',bg2:'#1a1710',wet:'#f2e2a0',dry:'#6c6650',pink:'#e8a0a0'},
+ {name:'Aurora',bg1:'#2a1f4d',bg2:'#0b1620',wet:'#6ff5c1',dry:'#58607a',pink:'#ff9ed1'}];
+const CTHEMES=[
+ {name:'Cherry Moon',bg1:'#5c1f3d',bg2:'#12060f',wet:'#ff7eb6',dry:'#70495e',pink:'#ffe3a3'},
+ {name:'Emerald Night',bg1:'#0f5a43',bg2:'#04140e',wet:'#5dffb0',dry:'#4a6d60',pink:'#ffd0f0'},
+ {name:'Golden Hour',bg1:'#6b4a0f',bg2:'#1a1004',wet:'#ffd45e',dry:'#7a6a40',pink:'#ff9aa8'},
+ {name:'Violet Storm',bg1:'#43237a',bg2:'#0c0620',wet:'#b58cff',dry:'#62588a',pink:'#8bf5ff'},
+ {name:'Ice Crystal',bg1:'#1a5a7a',bg2:'#041420',wet:'#9ff0ff',dry:'#5a7384',pink:'#ffffff'},
+ {name:'Ember Sky',bg1:'#7a2410',bg2:'#1c0602',wet:'#ff8a4d',dry:'#7d5548',pink:'#ffe28a'}];
+const CHAL=[
+ {name:'Twin Springs',shape:'octagon',springs:2,locks:0,desc:'Two springs feed this pond.'},
+ {name:'Heart Pond',shape:'heart',springs:1,locks:0,desc:'A heart-shaped pond.'},
+ {name:'Stone Garden',shape:'diamond',springs:1,locks:.22,desc:'Stones with a dot are locked in place.'},
+ {name:'Three Springs',shape:'plus',springs:3,locks:0,desc:'Three springs feed this pond.'},
+ {name:'Frozen Rings',shape:'ring',springs:2,locks:.2,desc:'Two springs, and some stones are locked.'},
+ {name:'Grand Finale',shape:'heart',springs:3,locks:.2,desc:'Three springs, locked stones and a heart-shaped pond.'}];
+const CH_N={easy:6,medium:7,hard:8,ultimate:9};
+const isChal=l=>l%6===0;
+const nlev=l=>l-Math.floor(l/6);
+const theme=l=>isChal(l)?CTHEMES[(l/6-1)%CTHEMES.length]:THEMES[(nlev(l)-1)%THEMES.length];
+const $=id=>document.getElementById(id);
+let level=1,maxL=1,n=3,T=[],srcs=[],locked=false,sound=true,ctx=null,diff='easy',rnd=Math.random,left=0,limited=false,state='',hist=[],undos=0,daily=false,hints=0,parV=0,vibOn=true,musicOn=false;
+const lk=()=>'lotus2-level-'+diff;
+
+try{diff=localStorage.getItem('lotus-diff')||'easy';if(!RANGE[diff])diff='easy'}catch(e){}
+function loadLevel(){
+  maxL=1;try{maxL=Math.max(1,+localStorage.getItem(lk())||1)}catch(e){}
+  level=Math.min(maxL,TOTAL);
+}
+function saveMax(){try{localStorage.setItem(lk(),maxL)}catch(e){}}
+function setDiff(){document.querySelectorAll('#diff .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===diff))}
+
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function seedOf(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+
+function applyTheme(t){
+  const r=document.documentElement.style,h=t.wet.slice(1);
+  r.setProperty('--bg1',t.bg1);r.setProperty('--bg2',t.bg2);r.setProperty('--dry',t.dry);
+  r.setProperty('--wet',t.wet);r.setProperty('--pink',t.pink);
+  r.setProperty('--glow','rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+',.55)');
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t.bg2;
+}
+
+const rot=(m,k)=>{for(let i=0;i<k%4;i++)m=((m<<1)|(m>>3))&15;return m};
+const eff=i=>rot(T[i].m,T[i].r);
+
+function inShape(sh,r,c){
+  const mid=(n-1)/2;
+  if(sh==='octagon'){const k=Math.floor(n/3);return !(r+c<k||r+(n-1-c)<k||(n-1-r)+c<k||(n-1-r)+(n-1-c)<k)}
+  if(sh==='triangle')return c<=r;
+  if(sh==='plus'){let t=Math.max(1,Math.round(n/3));if((n-t)%2)t++;const lo=(n-t)/2,hi=lo+t-1;return (r>=lo&&r<=hi)||(c>=lo&&c<=hi)}
+  if(sh==='diamond')return Math.abs(r-mid)+Math.abs(c-mid)<=mid+.5;
+  if(sh==='ring'){const k=Math.max(1,Math.floor(n/3));return !(r>=k&&r<n-k&&c>=k&&c<n-k)}
+  if(sh==='hourglass')return Math.abs(c-mid)<=Math.abs(r-mid);
+  if(sh==='heart'){const x=(c-mid)/(n/2)*1.25,y=(mid-r)/(n/2)*1.25-.15,a=x*x+y*y-1;return a*a*a-x*x*y*y*y<=0&&!(r===0&&Math.abs(c-mid)<=.5)}
+  return true;
+}
+
+function gen(sh,springs=1){
+  const ok=Array.from({length:n*n},(_,i)=>inShape(sh,(i/n)|0,i%n));
+  const cells=ok.map((v,i)=>v?i:-1).filter(i=>i>=0);
+  const m=Array(n*n).fill(0),seen=Array(n*n).fill(false),s=cells[(rnd()*cells.length)|0],act=[s],pr=BRANCH[diff];
+  seen[s]=true;
+  while(act.length){
+    const ai=rnd()<pr?(rnd()*act.length)|0:act.length-1,c=act[ai];
+    const r=(c/n)|0,q=c%n;
+    const opts=DIRS.map((d,i)=>[r+d[0],q+d[1],i]).filter(([a,b])=>a>=0&&b>=0&&a<n&&b<n&&ok[a*n+b]&&!seen[a*n+b]);
+    if(!opts.length){act.splice(ai,1);continue}
+    const [a,b,i]=opts[(rnd()*opts.length)|0],k=a*n+b;
+    seen[k]=true;m[c]|=1<<i;m[k]|=1<<((i+2)%4);act.push(k);
+  }
+  if(springs<=1)return {m,srcs:[s],seen};
+  const edges=[];
+  for(let c=0;c<n*n;c++){if(m[c]&2)edges.push([c,c+1]);if(m[c]&4)edges.push([c,c+n])}
+  for(let a=0;a<80;a++){
+    const mm=m.slice(),pool=edges.slice();
+    for(let k=0;k<springs-1;k++){
+      const e=pool.splice((rnd()*pool.length)|0,1)[0],d=e[1]-e[0]===1?[2,8]:[4,1];
+      mm[e[0]]&=~d[0];mm[e[1]]&=~d[1];
+    }
+    const comp=Array(n*n).fill(-1),sizes=[];
+    for(let c=0;c<n*n;c++){
+      if(!seen[c]||comp[c]>=0)continue;
+      const id=sizes.length,q=[c];comp[c]=id;let sz=0;
+      while(q.length){
+        const x=q.pop();sz++;
+        DIRS.forEach((dd,i)=>{
+          if(!(mm[x]>>i&1))return;
+          const k2=(((x/n)|0)+dd[0])*n+(x%n+dd[1]);
+          if(comp[k2]<0){comp[k2]=id;q.push(k2)}
+        });
+      }
+      sizes.push(sz);
+    }
+    if((sizes.length===springs&&sizes.every(z=>z>=4))||a===79){
+      const ss=sizes.map((_,id)=>{const cs=[];comp.forEach((v,i)=>{if(v===id)cs.push(i)});return cs[(rnd()*cs.length)|0]});
+      return {m:mm,srcs:ss,seen};
+    }
+  }
+}
+
+function flow(){
+  const d=Array(n*n).fill(-1),qu=[];srcs.forEach(x=>{d[x]=0;qu.push(x)});
+  while(qu.length){
+    const c=qu.shift(),r=(c/n)|0,q=c%n,e=eff(c);
+    DIRS.forEach((dd,i)=>{
+      const a=r+dd[0],b=q+dd[1];
+      if(!(e>>i&1)||a<0||b<0||a>=n||b>=n)return;
+      const k=a*n+b;
+      if(d[k]<0&&(eff(k)>>((i+2)%4)&1)){d[k]=d[c]+1;qu.push(k)}
+    });
+  }
+  return d;
+}
+
+function update(){
+  const d=flow(),kids=$('board').children;let wet=0,tot=0;
+  d.forEach((v,i)=>{
+    if(T[i].empty)return;
+    tot++;if(v>=0)wet++;
+    kids[i].classList.toggle('wet',v>=0);kids[i].style.setProperty('--d',v>0?v:0);
+  });
+  return {wet,done:wet===tot};
+}
+
+function makePuzzle(){
+  let ch=isChal(level)&&!daily?CHAL[level/6-1]:null,sh,springs=1,locks=0;
+  if(daily){
+    const q=mulberry(seedOf('dd:'+today()+diff));n=RANGE[diff][1];
+    const pool=SHAPES[diff].concat(['heart']).filter(x=>MIN[x]<=n);
+    sh=pool[(q()*pool.length)|0];springs=q()<.4?2:1;locks=q()<.4?.15:0;
+  }else if(ch){n=CH_N[diff];sh=ch.shape;springs=ch.springs;locks=ch.locks}
+  else{const [lo,hi]=RANGE[diff],span=hi-lo+1;n=lo+Math.min(span-1,Math.floor((nlev(level)-1)/Math.ceil(30/span)))}
+  rnd=mulberry(seedOf(daily?'daily:'+today()+':'+diff:diff+':'+level));
+  if(!ch&&!daily){const so=SHAPES[diff].filter(x=>MIN[x]<=n);sh=(so.length?so:['square'])[(rnd()*Math.max(so.length,1))|0]}
+  let tries=0;
+  do{
+    const g=gen(sh,springs);
+    T=g.m.map((m,i)=>({m,r:(rnd()*4)|0,empty:!g.seen[i],locked:false}));srcs=g.srcs;
+    if(locks){
+      const cand=[];
+      T.forEach((t,i)=>{if(!t.empty&&!srcs.includes(i)&&[3,6,9,12,7,11,13,14].includes(t.m))cand.push(i)});
+      const k=Math.round(cand.length*locks);
+      for(let j=0;j<k;j++){const x=cand.splice((rnd()*cand.length)|0,1)[0];T[x].locked=true;T[x].r=0}
+    }
+  }while(flow().every((v,i)=>T[i].empty||v>=0)&&++tries<50);
+  let par=0;
+  T.forEach(t=>{if(t.empty)return;let k=0,m=rot(t.m,t.r);while(m!==t.m&&k<4){m=rot(m,1);k++}par+=k});
+  parV=par;limited=!!SLACK[diff];left=limited?Math.ceil(par*SLACK[diff][0])+SLACK[diff][1]:0;
+  return {sh,ch};
+}
+
+function build(restore){
+  locked=false;$('msg').classList.remove('show');$('msgt').textContent='Every lotus is open.';$('next').textContent='Next level';
+  const {sh,ch}=makePuzzle();
+  const th=daily?dailyTheme():theme(level);applyTheme(th);
+  state='';hist=[];hints=HINTS[diff];undos=limited?UNDOS[diff]:Infinity;
+  if(restore&&restore.r&&restore.r.length===T.length){T.forEach((t,i)=>{t.r=restore.r[i]|0});if(limited)left=restore.left|0;hist=Array.isArray(restore.h)?restore.h:[];if(limited&&restore.u>=0)undos=restore.u;if(restore.k>=0)hints=restore.k}
+  showTurns();saveState();
+  $('title').textContent=daily?'Daily Pond':ch?'Challenge '+(level/6)+' \u2605':'Level '+nlev(level);
+  $('sub').textContent=daily?today()+' \u00b7 '+NAMES[sh]+' pond':ch?ch.name+': '+ch.desc:((level===1&&diff==='easy')?'Turn the stones so the water reaches every lotus.':NAMES[sh]+' pond \u00b7 '+th.name);
+  const b=$('board');b.classList.toggle('chal',!!ch||daily);b.style.gridTemplateColumns='repeat('+n+',1fr)';b.innerHTML='';
+  T.forEach((t,i)=>{
+    if(t.empty){b.appendChild(document.createElement('div'));return}
+    const bits=[0,1,2,3].filter(k=>t.m>>k&1),isSrc=srcs.includes(i),leaf=bits.length===1&&!isSrc;
+    let deco='';
+    if(isSrc)deco='<circle class="spring" cx="50" cy="50" r="19"/><circle class="ring" cx="50" cy="50" r="28"/>';
+    else if(leaf)deco='<g class="lotus">'+[0,1,2,3,4,5,6,7].map(k=>'<ellipse cx="50" cy="33" rx="6.5" ry="14" transform="rotate('+k*45+' 50 50)"/>').join('')+'<circle class="heart" cx="50" cy="50" r="6"/></g>';
+    else deco='<circle class="node" cx="50" cy="50" r="11"/>';
+    if(t.locked)deco+='<circle class="pin" cx="82" cy="18" r="5"/>';
+    const el=document.createElement('button');
+    el.className='tile'+(t.locked?' locked':'');el.setAttribute('aria-label','Stone '+(i+1)+(t.locked?', locked':', tap to turn'));
+    el.innerHTML='<svg viewBox="0 0 100 100"><rect class="bg" x="3" y="3" width="94" height="94" rx="14"/><g class="ch" fill="none" stroke-width="14">'+bits.map(k=>'<path d="'+ARMS[k]+'"/>').join('')+'</g><g class="core" fill="none" stroke-width="4">'+bits.map(k=>'<path d="'+ARMS[k]+'"/>').join('')+'</g>'+deco+'</svg>';
+    el.firstChild.style.transform='rotate('+t.r*90+'deg)';
+    el.onclick=()=>turn(i);
+    b.appendChild(el);
+  });
+  update();
+}
+
+function saveState(){if(daily)return;try{localStorage.setItem('lotus2-state-'+diff,JSON.stringify({level,left,r:T.map(t=>t.r),h:hist.slice(-300),u:undos===Infinity?-1:undos,k:hints}))}catch(e){}}
+function clearState(){if(daily)return;try{localStorage.removeItem('lotus2-state-'+diff)}catch(e){}}
+function loadState(){try{const o=JSON.parse(localStorage.getItem('lotus2-state-'+diff)||'null');return o&&o.level>=1&&o.level<=TOTAL&&Array.isArray(o.r)?o:null}catch(e){return null}}
+function start(){
+  const sv=sound;sound=false;
+  loadLevel();const st=loadState();if(st)level=st.level;
+  build(st);
+  const r=update();
+  if(r.done)win();else if(limited&&left<=0)fail();
+  sound=sv;
+}
+
+function hint(){
+  if(locked||hints<=0)return;
+  const d=flow();let best=-1,bd=1e9;
+  T.forEach((t,i)=>{
+    if(t.empty||t.locked||eff(i)===t.m)return;
+    const r=(i/n)|0,c=i%n;let dist=d[i]>=0?d[i]:1e8;
+    DIRS.forEach(dd=>{const a=r+dd[0],b=c+dd[1];if(a<0||b<0||a>=n||b>=n)return;const k=a*n+b;if(d[k]>=0)dist=Math.min(dist,d[k])});
+    if(dist<bd){bd=dist;best=i}
+  });
+  if(best<0)return;
+  hints--;updateUndo();saveState();
+  const el=$('board').children[best];el.classList.add('hint');setTimeout(()=>el.classList.remove('hint'),3300);
+  pluck(660,0,.06,.8);
+}
+function undo(){
+  if(!hist.length||undos<=0||state==='win')return;
+  const i=hist.pop();T[i].r--;
+  $('board').children[i].firstChild.style.transform='rotate('+T[i].r*90+'deg)';
+  if(limited){left++;undos--}
+  if(locked&&state==='fail'){locked=false;state='';$('msg').classList.remove('show')}
+  showTurns();update();saveState();pluck(300,0,.06,.5);
+}
+
+function turn(i){
+  if(locked)return;
+  if(T[i].locked){pluck(180,0,.05,.4);vib(40);return}
+  T[i].r++;hist.push(i);if(hist.length>500)hist.shift();if(limited)left--;showTurns();
+  $('board').children[i].firstChild.style.transform='rotate('+T[i].r*90+'deg)';
+  const s=update();saveState();
+  drop();pluck(SCALE[s.wet%SCALE.length],.05,.1,1);vib(12);
+  if(s.done)win();else if(limited&&left<=0)fail();
+}
+
+const vib=p=>{try{if(vibOn&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
+function saveSet(){try{localStorage.setItem('lotus2-set',JSON.stringify({sound,musicOn,vibOn}))}catch(e){}}
+function loadSet(){try{const o=JSON.parse(localStorage.getItem('lotus2-set')||'null');if(o){sound=o.sound!==false;musicOn=!!o.musicOn;vibOn=o.vibOn!==false}}catch(e){}}
+function syncSet(){$('tSound').setAttribute('aria-pressed',sound);$('tMusic').setAttribute('aria-pressed',musicOn);$('tVib').setAttribute('aria-pressed',vibOn)}
+const pad2=v=>String(v).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+function today(){return dstr(new Date())}
+function bumpStreak(){
+  let o={last:'',count:0};try{o=JSON.parse(localStorage.getItem('lotus2-streak')||'null')||o}catch(e){}
+  const t=today();if(o.last===t)return o.count;
+  const y=new Date();y.setDate(y.getDate()-1);
+  o.count=o.last===dstr(y)?o.count+1:1;o.last=t;
+  try{localStorage.setItem('lotus2-streak',JSON.stringify(o))}catch(e){}
+  return o.count;
+}
+const sk=()=>'lotus2-stars-'+diff;
+function getStars(){try{return JSON.parse(localStorage.getItem(sk())||'{}')}catch(e){return {}}}
+function putStars(l,st){const o=getStars();if(!o[l]||o[l]<st){o[l]=st;try{localStorage.setItem(sk(),JSON.stringify(o))}catch(e){}}}
+function starsFor(){const u=hist.length;return u<=Math.ceil(parV*1.25)?3:(u<=Math.ceil(parV*1.7)+2?2:1)}
+function dailyTheme(){const all=THEMES.concat(CTHEMES);return all[seedOf(today()+diff)%all.length]}
+function ac(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
+function pluck(...a){try{pluck0(...a)}catch(e){}}
+function pluck0(f,t0=0,g0=.09,dur=1.2,force){
+  if(!sound&&!force)return;
+  const c=ac(),t=c.currentTime+t0;
+  [[1,1],[2,.28],[3.01,.1]].forEach(([m,a])=>{
+    const o=c.createOscillator(),g=c.createGain();
+    o.type=m===1?'triangle':'sine';o.frequency.value=f*m;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(g0*a,t+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur/m);
+    o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur/m+.05);
+  });
+}
+function drop(...a){try{drop0(...a)}catch(e){}}
+function drop0(){
+  if(!sound)return;
+  const c=ac(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+  o.type='sine';o.frequency.setValueAtTime(380,t);o.frequency.exponentialRampToValueAtTime(980,t+.09);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.16);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+.2);
+}
+function pad(...a){try{pad0(...a)}catch(e){}}
+function pad0(f,t0,g0,dur,force){
+  if(!sound&&!force)return;
+  const c=ac(),t=c.currentTime+t0,o=c.createOscillator(),g=c.createGain();
+  o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(g0,t+.5);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.05);
+}
+let mT=null;
+function music(){
+  clearInterval(mT);mT=null;if(!musicOn)return;
+  const go=()=>{if(!musicOn||document.hidden)return;try{pad(SCALE[(Math.random()*5)|0]/2,0,.03,7,true);if(Math.random()<.6)pluck(SCALE[(Math.random()*8)|0],.5,.035,2.6,true)}catch(e){}};
+  go();mT=setInterval(go,3000);
+}
+function success(){
+  [523.3,587.3,659.3,784,880,1046.5,1174.7,1318.5,1568].forEach((f,j)=>pluck(f,.3+j*.11,.1,1.4));
+  [2093,2349,2637].forEach((f,j)=>pluck(f,1.4+j*.14,.04,1.6));
+  [523.3,659.3,784].forEach(f=>pad(f,1.2,.045,4.5));
+  if(isChal(level))[1568,1760,2093,2349].forEach((f,j)=>pluck(f,2.1+j*.16,.06,1.8));
+}
+function updateUndo(){
+  const b=$('bUndo');b.textContent='Undo'+(limited?' ('+undos+')':'');
+  b.disabled=!hist.length||undos<=0||state==='win';
+  const h=$('bHint');h.textContent='Hint ('+hints+')';h.disabled=hints<=0||locked||state==='win';
+}
+function showTurns(){updateUndo();
+  const t=$('turns');
+  if(!limited){t.textContent='';t.classList.remove('low');return}
+  t.textContent='Turns left: '+left;t.classList.toggle('low',left<=5);
+}
+function fail(){
+  locked=true;state='fail';
+  $('msgt').textContent=(hist.length&&undos>0)?'Out of turns. Undo a move, or try again.':'Out of turns. Take a breath and try again.';updateUndo();
+  $('next').textContent='Try again';$('msg').classList.add('show');pluck(392,0,.08,1.4);pluck(330,.22,.07,1.6);
+}
+function win(){
+  locked=true;$('msg').classList.add('show');
+  const st=starsFor(),bar='\u2605'.repeat(st)+'\u2606'.repeat(3-st);
+  let msg=isChal(level)&&!daily?'Challenge complete!':'Every lotus is open.';
+  if(daily){
+    msg='Daily Pond complete!';
+    try{const k='lotus2-daily-'+today()+'-'+diff;if(st>(+localStorage.getItem(k)||0))localStorage.setItem(k,st)}catch(e){}
+    const sr=bumpStreak();msg+=' Streak: '+sr+(sr===1?' day':' days');
+    $('next').textContent='Back to levels';
+  }else{
+    if(level>=maxL){maxL=level+1;saveMax()}
+    putStars(level,st);
+    $('next').textContent=level>=TOTAL?'All levels':(isChal(level+1)?'Next challenge':'Next level');
+  }
+  $('msgt').textContent=msg+'  '+bar;
+  state='win';clearState();updateUndo();
+  success();vib([40,60,40,60,120]);
+}
+
+function openMenu(){
+  const ss=getStars(),total=Object.values(ss).reduce((a,b)=>a+b,0);
+  $('lvh').textContent=diff[0].toUpperCase()+diff.slice(1)+' \u00b7 '+total+'/'+TOTAL*3+' stars';
+  const g=$('grid');g.innerHTML='';
+  const unlocked=Math.min(maxL,TOTAL);
+  for(let l=1;l<=TOTAL;l++){
+    const t=theme(l),c=isChal(l),b=document.createElement('button');
+    b.className='lvb'+(c?' chb':'')+(!daily&&l===level?' cur':'')+(l<maxL?' done':'');
+    b.innerHTML=(c?'\u2605':nlev(l))+(ss[l]?'<small>'+'\u2605'.repeat(ss[l])+'</small>':'');
+    b.disabled=l>unlocked;
+    b.style.background='linear-gradient(135deg,'+t.bg1+','+t.bg2+')';
+    b.style.color=t.wet;b.style.boxShadow='inset 0 0 0 2px '+t.wet+'88';
+    b.setAttribute('aria-label',(c?'Challenge '+(l/6):'Level '+nlev(l))+', '+t.name);
+    b.onclick=()=>{level=l;daily=false;closeMenu();build()};
+    g.appendChild(b);
+  }
+  $('lv').classList.add('open');
+}
+function closeMenu(){$('lv').classList.remove('open')}
+
+$('next').onclick=()=>{
+  if(state==='fail'){build();return}
+  if(daily){daily=false;start();return}
+  if(level>=TOTAL){openMenu();return}
+  level++;build();
+};
+const ov=(id,on)=>$(id).classList.toggle('open',on);
+$('bHint').onclick=hint;
+$('bMenu').onclick=()=>{syncSet();ov('menu',true)};
+$('mClose').onclick=()=>ov('menu',false);
+$('mDaily').onclick=()=>{ov('menu',false);daily=true;build()};
+$('mHow').onclick=()=>{ov('menu',false);ov('tut',true)};
+$('mRestart').onclick=()=>{ov('menu',false);build()};
+$('mExit').onclick=exitGame;
+$('mReset').onclick=()=>{
+  if(!confirm('Reset all levels, stars and streaks?'))return;
+  try{Object.keys(localStorage).filter(k=>k.indexOf('lotus2-')===0&&k!=='lotus2-set'&&k!=='lotus2-tut').forEach(k=>localStorage.removeItem(k))}catch(e){}
+  ov('menu',false);daily=false;start();
+};
+$('tSound').onclick=()=>{sound=!sound;saveSet();syncSet()};
+$('tMusic').onclick=()=>{musicOn=!musicOn;saveSet();syncSet();music()};
+$('tVib').onclick=()=>{vibOn=!vibOn;saveSet();syncSet();vib(30)};
+$('tutOk').onclick=()=>{ov('tut',false);try{localStorage.setItem('lotus2-tut','1')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)music()});
+$('bUndo').onclick=undo;
+$('bLevels').onclick=openMenu;
+$('lvc').onclick=closeMenu;
+$('lv').onclick=e=>{if(e.target===$('lv'))closeMenu()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();['menu','tut'].forEach(x=>$(x).classList.remove('open'))}});
+function exitGame(){
+  if(!confirm('Leave the game? Your progress is saved.'))return;
+  window.close();
+  setTimeout(()=>{$('sub').textContent='You can now close the app with your phone Home or Back button.'},300);
+}
+document.querySelectorAll('#diff .btn').forEach(b=>{b.onclick=()=>{diff=b.dataset.d;try{localStorage.setItem('lotus-diff',diff)}catch(e){}daily=false;setDiff();start()}});
+loadSet();syncSet();setDiff();start();music();
+try{if(!localStorage.getItem('lotus2-tut'))ov('tut',true)}catch(e){}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(function(){})</script>
+</body>
+</html>
